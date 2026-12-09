@@ -48,9 +48,10 @@ func newVault(t *testing.T) *app.Service {
 
 func start(t *testing.T, svc *app.Service, ed kit.Editing) *teatest.TestModel {
 	t.Helper()
-	ports := tui.Ports{Notes: svc, Journal: svc, Agenda: svc, Reminders: svc, Todo: svc}
-	views := tui.Views(context.Background(), ports, tui.Options{Editor: ed, Markdown: kit.NewGlamour("notty"), Now: func() time.Time { return now }})
-	return teatest.NewTestModel(t, tui.New("test", views...), teatest.WithInitialTermSize(110, 30))
+	ports := tui.Ports{Notes: svc, Journal: svc, Agenda: svc, Reminders: svc, Todo: svc, NewNote: svc}
+	opts := tui.Options{Editor: ed, Markdown: kit.NewGlamour("notty"), Now: func() time.Time { return now }}
+	m := tui.New("test", tui.Views(context.Background(), ports, opts)...).WithNewNote(tui.NewNote(context.Background(), ports, opts))
+	return teatest.NewTestModel(t, m, teatest.WithInitialTermSize(110, 30))
 }
 
 func waitFor(t *testing.T, tm *teatest.TestModel, text string) {
@@ -201,5 +202,36 @@ func TestTodoTabTicksTasksInTheirFiles(t *testing.T) {
 	b, err := os.ReadFile(svc.Vault.Abs("agenda/agenda.md"))
 	if err != nil || !strings.Contains(string(b), "## Done\n\n- [x] **Rust leren** (ooit) · done 2026-10-31\n") {
 		t.Fatalf("agenda.md:\n%s\n%v", b, err)
+	}
+}
+
+func TestNewNoteIsWrittenIndexedAndOpened(t *testing.T) {
+	svc := newVault(t)
+	ed := &kittest.Editor{}
+	tm := start(t, svc, ed)
+	tm.Type("2")
+	waitFor(t, tm, "zaterdag 31 oktober 2026")
+	tm.Type("o")
+	waitFor(t, tm, "Titel")
+	tm.Type("Defer runs LIFO")
+	tm.Send(tea.KeyMsg{Type: tea.KeyEnter})
+	waitFor(t, tm, "Tags")
+	tm.Type("til go")
+	tm.Send(tea.KeyMsg{Type: tea.KeyEnter})
+	waitFor(t, tm, "zaterdag 31 oktober 2026") // the form closed: the note is made
+	tm.Type("1/LIFO")
+	waitFor(t, tm, "Defer runs LIFO")
+	finalView(t, tm)
+
+	if len(ed.Opened) != 1 || !strings.HasPrefix(ed.Opened[0], "zettels/") {
+		t.Fatalf("opened %v", ed.Opened)
+	}
+	body, err := os.ReadFile(svc.Vault.Abs(ed.Opened[0]))
+	if err != nil || !strings.Contains(string(body), "title: Defer runs LIFO") || !strings.Contains(string(body), "til") {
+		t.Fatalf("note:\n%s\n%v", body, err)
+	}
+	hits, err := svc.Search(context.Background(), domain.SearchQuery{Tags: []string{"til"}, Limit: 5})
+	if err != nil || len(hits) != 1 || hits[0].Path != ed.Opened[0] {
+		t.Fatalf("tag search = %+v, %v", hits, err)
 	}
 }

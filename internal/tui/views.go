@@ -7,6 +7,7 @@ import (
 	"github.com/amavis442/noot/internal/tui/agenda"
 	"github.com/amavis442/noot/internal/tui/journal"
 	"github.com/amavis442/noot/internal/tui/kit"
+	"github.com/amavis442/noot/internal/tui/newnote"
 	"github.com/amavis442/noot/internal/tui/reminders"
 	"github.com/amavis442/noot/internal/tui/search"
 	"github.com/amavis442/noot/internal/tui/todo"
@@ -19,6 +20,7 @@ type Ports struct {
 	Agenda    agenda.Agenda
 	Reminders reminders.Reminders
 	Todo      todo.Todo
+	NewNote   newnote.Notes
 }
 
 // Options are what the views share besides the use cases.
@@ -37,4 +39,9 @@ func Views(ctx context.Context, p Ports, o Options) []kit.View {
 		reminders.New(p.Reminders, o.Editor, o.Now),
 		todo.New(p.Todo, o.Editor, o.Now),
 	}
+}
+
+// NewNote returns the form that o opens in every tab, for Model.WithNewNote.
+func NewNote(ctx context.Context, p Ports, o Options) *newnote.Model {
+	return newnote.New(ctx, p.NewNote, o.Editor, o.Now)
 }

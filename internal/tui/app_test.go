@@ -204,3 +204,81 @@ func TestNumberAtStartupOpensThatTab(t *testing.T) {
 		t.Fatalf("2 at startup opens tab 2, active = %d", m.active)
 	}
 }
+
+// fakeForm is a new-note form that records what the root sends it.
+type fakeForm struct {
+	fakeView
+	open bool
+}
+
+func (f *fakeForm) Open()           { f.open = true }
+func (f *fakeForm) Capturing() bool { return f.open }
+func (f *fakeForm) View() string    { return "new note form" }
+func (f *fakeForm) Update(msg tea.Msg) tea.Cmd {
+	f.msgs = append(f.msgs, msg)
+	if k, ok := msg.(tea.KeyMsg); ok && k.String() == "esc" {
+		f.open = false
+	}
+	return nil
+}
+
+func newTestAppWithForm() (Model, []*fakeView, *fakeForm) {
+	m, views := newTestApp()
+	form := &fakeForm{}
+	return m.WithNewNote(form), views, form
+}
+
+func TestOOpensTheNewNoteFormInEveryTab(t *testing.T) {
+	m, views, form := newTestAppWithForm()
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	if form.w != 100 || form.h != 30-chromeHeight {
+		t.Fatalf("form got %dx%d", form.w, form.h)
+	}
+	m, _ = update(t, m, press("2"))
+	m, _ = update(t, m, press("o"))
+	if !form.open || len(views[1].msgs) != 0 {
+		t.Fatalf("o opens the form, the view gets nothing: open %v, msgs %v", form.open, views[1].msgs)
+	}
+	out := m.View()
+	if !strings.Contains(out, "new note form") || strings.Contains(out, "body of Vandaag") {
+		t.Fatalf("the form replaces the view:\n%s", out)
+	}
+	for _, k := range []string{"q", "1", "?"} {
+		m2, cmd := update(t, m, press(k))
+		if isQuit(cmd) || m2.active != 1 || m2.help {
+			t.Fatalf("%s is typed into the form", k)
+		}
+	}
+	m, _ = update(t, m, press("esc"))
+	if form.open || !strings.Contains(m.View(), "body of Vandaag") {
+		t.Fatalf("esc closes the form:\n%s", m.View())
+	}
+}
+
+func TestOBelongsToAViewThatCaptures(t *testing.T) {
+	m, views, form := newTestAppWithForm()
+	views[0].capturing = true
+	update(t, m, press("o"))
+	if form.open || len(views[0].msgs) != 1 {
+		t.Fatal("o is typed into the view's text field")
+	}
+}
+
+func TestFormGetsOtherMessagesToo(t *testing.T) {
+	m, _, form := newTestAppWithForm()
+	update(t, m, kit.EditedMsg{Rel: "a.md"})
+	if len(form.msgs) != 1 {
+		t.Fatalf("form msgs: %v", form.msgs)
+	}
+}
+
+func TestHelpNamesTheNewNoteKey(t *testing.T) {
+	m, _, _ := newTestAppWithForm()
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 200, Height: 30})
+	if out := m.View(); !strings.Contains(out, "o nieuwe note") {
+		t.Fatalf("help line lacks o:\n%s", out)
+	}
+	if m, _ := newTestApp(); strings.Contains(m.View(), "nieuwe note") {
+		t.Fatal("without a form there is no o")
+	}
+}
