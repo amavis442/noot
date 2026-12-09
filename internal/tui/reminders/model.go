@@ -78,6 +78,9 @@ func (m *Model) Init() tea.Cmd { return m.reload() }
 // Capturing is true while a text field is open.
 func (m *Model) Capturing() bool { return m.mode != browsing }
 
+// OwnsKey claims o: here it adds a reminder instead of a note.
+func (m *Model) OwnsKey(msg tea.KeyMsg) bool { return key.Matches(msg, kit.Keys.Create) }
+
 // Help lists the keys.
 func (m *Model) Help() []key.Binding {
 	k := kit.Keys
@@ -128,6 +131,14 @@ func (m *Model) listKey(msg tea.KeyMsg) tea.Cmd {
 		m.cursor = max(m.cursor-m.rows(), 0)
 	case key.Matches(msg, k.PageDown):
 		m.cursor = min(m.cursor+m.rows(), max(len(m.list)-1, 0))
+	case key.Matches(msg, k.HalfPageUp):
+		m.cursor = max(m.cursor-max(m.rows()/2, 1), 0)
+	case key.Matches(msg, k.HalfPageDown):
+		m.cursor = min(m.cursor+max(m.rows()/2, 1), max(len(m.list)-1, 0))
+	case key.Matches(msg, k.Top):
+		m.cursor = 0
+	case key.Matches(msg, k.Bottom):
+		m.cursor = max(len(m.list)-1, 0)
 	case key.Matches(msg, k.ToggleDone):
 		m.all = !m.all
 		return m.reload()
@@ -147,7 +158,7 @@ func (m *Model) listKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// fieldKey handles typing; superfile's typing keys win over all others.
+// fieldKey handles typing; the typing keys win over all others.
 func (m *Model) fieldKey(msg tea.KeyMsg) tea.Cmd {
 	switch {
 	case key.Matches(msg, kit.Keys.CancelTyping):
@@ -263,7 +274,7 @@ func (m *Model) listed(notice string, err error) listMsg {
 func (m *Model) View() string {
 	var lines []string
 	if len(m.list) == 0 {
-		lines = append(lines, kit.Muted.Render("Geen open herinneringen. Druk ctrl+n voor een nieuwe."))
+		lines = append(lines, kit.Muted.Render("Geen open herinneringen. Druk o voor een nieuwe."))
 	}
 	rows := m.rows()
 	first := max(m.cursor-rows+1, 0)

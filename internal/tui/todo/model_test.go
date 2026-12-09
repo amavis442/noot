@@ -256,3 +256,20 @@ func (errTodo) CompleteTask(domain.Task, time.Time) error { return nil }
 func (errTodo) PlanTask(domain.Task, time.Time) (string, error) {
 	return "", nil
 }
+
+func TestGAndGGJumpToTheEnds(t *testing.T) {
+	m, _, _ := newModel()
+	kittest.Run(t, m, m.Init())
+	kittest.Type(t, m, "G")
+	if out := m.View(); !strings.Contains(out, "▸ [ ] **C# API** bouwen") {
+		t.Fatalf("G selects the last task:\n%s", out)
+	}
+	kittest.Type(t, m, "home")
+	if out := m.View(); !strings.Contains(out, "▸ [ ] Tandarts bellen") {
+		t.Fatalf("home (gg) selects the first:\n%s", out)
+	}
+	kittest.Type(t, m, "ctrl+d")
+	if out := m.View(); strings.Contains(out, "▸ [ ] Tandarts bellen") {
+		t.Fatalf("ctrl+d moves down:\n%s", out)
+	}
+}

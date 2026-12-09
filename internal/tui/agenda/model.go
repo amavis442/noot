@@ -119,7 +119,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 	k := kit.Keys
-	if !key.Matches(msg, k.PageDown, k.PageUp) {
+	if !key.Matches(msg, k.PageDown, k.PageUp, k.HalfPageDown, k.HalfPageUp, k.Top, k.Bottom) {
 		m.notice, m.err = "", nil
 	}
 	switch {

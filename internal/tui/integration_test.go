@@ -122,7 +122,7 @@ func TestRemindersAreAddedAndPlannedInTheVault(t *testing.T) {
 	tm := start(t, svc, &kittest.Editor{})
 	tm.Type("4")
 	waitFor(t, tm, "Geen open herinneringen")
-	tm.Send(tea.KeyMsg{Type: tea.KeyCtrlN})
+	tm.Type("o")
 	tm.Type("Kaas kopen")
 	tm.Send(tea.KeyMsg{Type: tea.KeyEnter})
 	tm.Type("monday")

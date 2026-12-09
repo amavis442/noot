@@ -197,7 +197,7 @@ func TestTabLeavesTheSearchBarToPickAResult(t *testing.T) {
 	}
 }
 
-// TestConfirmOpensAndTheListKeepsTheArrows: as in superfile, enter/l/right
+// TestConfirmOpensAndTheListKeepsTheArrows: enter/l/right
 // open the selected item and the list keeps the keyboard.
 func TestConfirmOpensAndTheListKeepsTheArrows(t *testing.T) {
 	m, _, ed := newModel()
@@ -211,24 +211,24 @@ func TestConfirmOpensAndTheListKeepsTheArrows(t *testing.T) {
 	}
 }
 
-func TestShiftArrowsScrollThePreview(t *testing.T) {
+func TestCtrlEAndCtrlYScrollThePreview(t *testing.T) {
 	m, notes, ed := newModel()
 	var lines []string
 	for i := 1; i <= 60; i++ {
 		lines = append(lines, fmt.Sprintf("regel %d", i))
 	}
 	notes.notes["lang.md"] = strings.Join(lines, "\n\n")
-	kittest.Type(t, m, "/", "regel", "tab", "J", "J", "shift+down")
+	kittest.Type(t, m, "/", "regel", "tab", "ctrl+e", "ctrl+e", "shift+down")
 	if out := m.View(); strings.Contains(out, "regel 1 ") || !strings.Contains(out, "regel 4") {
-		t.Fatalf("J and shift+down scroll the preview:\n%s", out)
+		t.Fatalf("ctrl+e and shift+down scroll the preview:\n%s", out)
 	}
-	kittest.Type(t, m, "K", "shift+up", "e")
+	kittest.Type(t, m, "ctrl+y", "shift+up", "e")
 	if !slices.Equal(ed.Opened, []string{"lang.md"}) {
 		t.Fatalf("scrolling keeps the selection, opened %v", ed.Opened)
 	}
 }
 
-func TestTabAndHSwitchBetweenSearchBarAndResults(t *testing.T) {
+func TestTabSwitchesBetweenSearchBarAndResults(t *testing.T) {
 	m, _, _ := newModel()
 	kittest.Type(t, m, "/", "rogge", "tab")
 	if m.Capturing() {
@@ -238,9 +238,13 @@ func TestTabAndHSwitchBetweenSearchBarAndResults(t *testing.T) {
 	if !m.Capturing() {
 		t.Fatal("tab goes from the results back to the search bar")
 	}
-	kittest.Type(t, m, "esc", "H")
+	kittest.Type(t, m, "esc", "shift+tab")
 	if !m.Capturing() {
-		t.Fatal("H goes to the previous panel, the search bar")
+		t.Fatal("shift+tab goes to the previous panel, the search bar")
+	}
+	kittest.Type(t, m, "esc", "H", "L")
+	if m.Capturing() {
+		t.Fatal("H and L are no panel keys, as in nvim")
 	}
 	kittest.Type(t, m, "esc", "/")
 	if !m.Capturing() {
@@ -292,5 +296,22 @@ func TestOneLinePerHitAndACount(t *testing.T) {
 	kittest.Type(t, m, "backspace", "backspace", "backspace", "backspace", "backspace", "rogge")
 	if out := m.View(); !strings.Contains(out, "2 resultaten") {
 		t.Fatalf("plural count missing:\n%s", out)
+	}
+}
+
+// TestNvimMovesThroughTheResults: "rogge" finds brood.md, then zuurdesem.md.
+func TestNvimMovesThroughTheResults(t *testing.T) {
+	m, _, ed := newModel()
+	kittest.Type(t, m, "/", "rogge", "esc")
+	steps := []struct{ keys, want string }{
+		{"n", "zuurdesem.md"}, {"N", "brood.md"}, {"G", "zuurdesem.md"}, {"home", "brood.md"},
+		{"end", "zuurdesem.md"}, {"ctrl+u", "brood.md"}, {"ctrl+d", "zuurdesem.md"},
+		{"ctrl+b", "brood.md"}, {"ctrl+f", "zuurdesem.md"},
+	}
+	for i, s := range steps {
+		kittest.Type(t, m, s.keys, "e")
+		if len(ed.Opened) != i+1 || ed.Opened[i] != s.want {
+			t.Fatalf("%s then e opened %v, want %s last", s.keys, ed.Opened, s.want)
+		}
 	}
 }

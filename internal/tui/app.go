@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/amavis442/noot/internal/tui/kit"
+	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -18,14 +20,17 @@ const chromeHeight = 3
 
 // Model is the root model: a tab bar over the active view.
 type Model struct {
-	vault  string // registered vault name, "" when unregistered
-	views  []kit.View
-	active int
-	width  int
-	height int
-	notice error // shown on the help line until the next key
-	help   bool  // the ? overlay with every key is open
-	form   Form  // the new-note form; nil when there is none
+	vault   string // registered vault name, "" when unregistered
+	views   []kit.View
+	active  int
+	width   int
+	height  int
+	notice  string          // an error shown on the help line until the next key
+	help    bool            // the ? overlay with every key is open
+	form    Form            // the new-note form; nil when there is none
+	pending string          // the first key of a sequence: "g" or "ctrl+w"
+	cmdline bool            // the : command line has the keyboard
+	cmd     textinput.Model // the : command line
 }
 
 // Form is a form the root opens over the active view, such as the new-note
@@ -37,7 +42,10 @@ type Form interface {
 
 // New returns the root model showing views as tabs, the first one active.
 func New(vault string, views ...kit.View) Model {
-	return Model{vault: vault, views: views}
+	in := textinput.New()
+	in.Prompt = ":"
+	in.Cursor.SetMode(cursor.CursorStatic)
+	return Model{vault: vault, views: views, cmd: in}
 }
 
 // WithNewNote returns m with the form that o opens in every tab.
@@ -64,10 +72,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
-		m.notice = nil
+		m.notice = ""
 		return m.key(msg)
 	case kit.EditedMsg:
-		m.notice = msg.Err
+		if msg.Err != nil {
+			m.notice = "editor: " + msg.Err.Error()
+		}
 	}
 	cmds := make([]tea.Cmd, 0, len(m.views)+1)
 	for _, v := range m.views {
@@ -80,19 +90,36 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // key handles the root's keys. While the view captures the keyboard, every
-// key is the view's, ctrl+c included: superfile's typing keys win over all.
+// key is the view's, ctrl+c included: the typing keys win over all.
 func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste && !m.typing() {
+		return m.keys(msg)
+	}
 	v := m.views[m.active]
 	switch {
 	case m.help:
 		m.help = false
 		return m, nil
+	case m.cmdline:
+		return m.commandKey(msg)
 	case m.formOpen():
 		return m, m.form.Update(msg)
 	case v.Capturing():
 		return m, v.Update(msg)
+	case m.pending != "":
+		return m.sequence(msg)
+	case owns(v, msg):
+		return m, v.Update(msg)
 	case key.Matches(msg, kit.Keys.Quit), msg.String() == "ctrl+c":
 		return m, tea.Quit
+	case key.Matches(msg, kit.Keys.Command):
+		m.cmdline = true
+		m.cmd.SetValue("")
+		m.cmd.Focus()
+		return m, nil
+	case msg.String() == "g", msg.String() == "ctrl+w":
+		m.pending = msg.String()
+		return m, nil
 	case key.Matches(msg, kit.Keys.Help):
 		m.help = true
 		return m, nil
@@ -108,10 +135,91 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, v.Update(msg)
 }
 
+// keys handles runes that arrived in one message, as a terminal delivers
+// keys that come in faster than they are read: one by one, until one of them
+// opens a text field, which then gets the rest as it came.
+func (m Model) keys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
+	for i, r := range msg.Runes {
+		if m.typing() {
+			rest := msg
+			rest.Runes = msg.Runes[i:]
+			next, cmd := m.key(rest)
+			return next, tea.Batch(append(cmds, cmd)...)
+		}
+		one := msg
+		one.Runes = []rune{r}
+		next, cmd := m.key(one)
+		m = next.(Model)
+		cmds = append(cmds, cmd)
+	}
+	return m, tea.Batch(cmds...)
+}
+
+// typing is true while a text field has the keyboard.
+func (m Model) typing() bool {
+	return m.cmdline || m.formOpen() || m.views[m.active].Capturing()
+}
+
+func owns(v kit.View, msg tea.KeyMsg) bool {
+	o, ok := v.(kit.KeyOwner)
+	return ok && o.OwnsKey(msg)
+}
+
+// sequence finishes a key sequence of nvim's normal mode. The views see gg as
+// home and ctrl+w w/l/h as tab and shift+tab; a key that ends no sequence
+// drops the pending one and is handled on its own, as nvim does.
+func (m Model) sequence(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	first := m.pending
+	m.pending = ""
+	v, n := m.views[m.active], len(m.views)
+	switch first + " " + msg.String() {
+	case "g g":
+		return m, v.Update(tea.KeyMsg{Type: tea.KeyHome})
+	case "g t":
+		return m.open((m.active + 1) % n)
+	case "g T":
+		return m.open((m.active + n - 1) % n)
+	case "ctrl+w w", "ctrl+w l", "ctrl+w ctrl+w":
+		return m, v.Update(tea.KeyMsg{Type: tea.KeyTab})
+	case "ctrl+w h":
+		return m, v.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	}
+	return m.key(msg)
+}
+
+// commandKey handles typing on the : command line.
+func (m Model) commandKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch {
+	case key.Matches(msg, kit.Keys.CancelTyping):
+		m.closeCommand()
+		return m, nil
+	case key.Matches(msg, kit.Keys.ConfirmTyping):
+		c := strings.TrimSpace(m.cmd.Value())
+		m.closeCommand()
+		switch c {
+		case "":
+			return m, nil
+		case "q", "q!", "qa", "qa!", "qall", "quit", "quit!", "wq", "x":
+			return m, tea.Quit
+		}
+		m.notice = "Onbekend commando: " + c
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.cmd, cmd = m.cmd.Update(msg)
+	return m, cmd
+}
+
+func (m *Model) closeCommand() {
+	m.cmdline = false
+	m.cmd.Blur()
+}
+
 // globalKeys are the root's keys, for the help line and the overlay.
 func (m Model) globalKeys() []key.Binding {
 	keys := []key.Binding{kit.Keys.Help, kit.Keys.Tabs}
-	if m.form != nil {
+	if m.form != nil && !owns(m.views[m.active], tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(kit.Keys.NewNote.Keys()[0])}) {
 		keys = append(keys, kit.Keys.NewNote)
 	}
 	return append(keys, kit.Keys.Quit)
@@ -162,8 +270,11 @@ func (m Model) View() string {
 		keys = m.current().Help()
 	}
 	help := kit.Help.Render(kit.Short(keys...))
-	if m.notice != nil {
-		help = kit.Error.Render("editor: " + m.notice.Error())
+	switch {
+	case m.cmdline:
+		help = m.cmd.View()
+	case m.notice != "":
+		help = kit.Error.Render(m.notice)
 	}
 	return lipgloss.JoinVertical(lipgloss.Left, bar, divider, body, kit.Truncate(help, max(m.width, 1)))
 }
@@ -176,6 +287,6 @@ func (m Model) helpOverlay() string {
 		h := k.Help()
 		fmt.Fprintf(&b, "  %s  %s\n", kit.Selected.Render(fmt.Sprintf("%-12s", h.Key)), h.Desc)
 	}
-	b.WriteString("\n" + kit.Muted.Render("Toetsen volgen superfile. Een willekeurige toets sluit dit."))
+	b.WriteString("\n" + kit.Muted.Render("Toetsen volgen nvim. Een willekeurige toets sluit dit."))
 	return b.String()
 }

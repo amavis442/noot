@@ -4,17 +4,24 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // KeyMap is every key of the terminal UI.
 type KeyMap struct {
-	// Global: superfile's "Basic Actions", "Navigation" and panel controls.
+	// Normal mode, as in nvim.
 	Confirm       key.Binding
 	Quit          key.Binding
 	ListUp        key.Binding
 	ListDown      key.Binding
 	PageUp        key.Binding
 	PageDown      key.Binding
+	HalfPageUp    key.Binding
+	HalfPageDown  key.Binding
+	Top           key.Binding
+	Bottom        key.Binding
+	NextMatch     key.Binding
+	PrevMatch     key.Binding
 	NextPanel     key.Binding
 	PreviousPanel key.Binding
 	TogglePreview key.Binding
@@ -23,16 +30,16 @@ type KeyMap struct {
 	Help          key.Binding
 	ToggleDone    key.Binding
 	Create        key.Binding
+	Command       key.Binding
 
 	// Typing: these win over every other key while a text field is open.
 	ConfirmTyping key.Binding
 	CancelTyping  key.Binding
 
-	// Normal mode.
 	Parent    key.Binding
 	SearchBar key.Binding
 
-	// noot's own, for which superfile has no counterpart.
+	// noot's own, for which nvim has no counterpart.
 	Tabs     key.Binding
 	Previous key.Binding
 	Next     key.Binding
@@ -45,23 +52,30 @@ type KeyMap struct {
 	PreviewUp   key.Binding
 }
 
-// Keys follow superfile's default hotkeys
-// (https://superfile.dev/list/hotkey-list), so its users feel at home.
+// Keys follow nvim's normal mode. Sequences such as gg, gt and ctrl+w w are
+// read by the root model, which hands the views home, tab and shift+tab.
 var Keys = KeyMap{
 	Confirm:       key.NewBinding(key.WithKeys("enter", "right", "l"), key.WithHelp("enter/l", "open in editor")),
-	Quit:          key.NewBinding(key.WithKeys("q", "esc"), key.WithHelp("q/esc", "stop")),
+	Quit:          key.NewBinding(key.WithKeys("q"), key.WithHelp("q/:q", "stop")),
 	ListUp:        key.NewBinding(key.WithKeys("up", "k"), key.WithHelp("↑/k", "omhoog")),
 	ListDown:      key.NewBinding(key.WithKeys("down", "j"), key.WithHelp("↓/j", "omlaag")),
-	PageUp:        key.NewBinding(key.WithKeys("pgup"), key.WithHelp("pgup", "pagina omhoog")),
-	PageDown:      key.NewBinding(key.WithKeys("pgdown"), key.WithHelp("pgdn", "pagina omlaag")),
-	NextPanel:     key.NewBinding(key.WithKeys("tab", "L"), key.WithHelp("tab/L", "volgend paneel")),
-	PreviousPanel: key.NewBinding(key.WithKeys("shift+left", "H"), key.WithHelp("H", "vorig paneel")),
+	PageUp:        key.NewBinding(key.WithKeys("ctrl+b", "pgup"), key.WithHelp("ctrl+b", "pagina omhoog")),
+	PageDown:      key.NewBinding(key.WithKeys("ctrl+f", "pgdown"), key.WithHelp("ctrl+f", "pagina omlaag")),
+	HalfPageUp:    key.NewBinding(key.WithKeys("ctrl+u"), key.WithHelp("ctrl+u", "halve pagina omhoog")),
+	HalfPageDown:  key.NewBinding(key.WithKeys("ctrl+d"), key.WithHelp("ctrl+d", "halve pagina omlaag")),
+	Top:           key.NewBinding(key.WithKeys("home"), key.WithHelp("gg", "begin")),
+	Bottom:        key.NewBinding(key.WithKeys("G", "end"), key.WithHelp("G", "eind")),
+	NextMatch:     key.NewBinding(key.WithKeys("n"), key.WithHelp("n/N", "volgend/vorig resultaat")),
+	PrevMatch:     key.NewBinding(key.WithKeys("N"), key.WithHelp("N", "vorig resultaat")),
+	NextPanel:     key.NewBinding(key.WithKeys("tab"), key.WithHelp("ctrl+w w", "volgend paneel")),
+	PreviousPanel: key.NewBinding(key.WithKeys("shift+tab"), key.WithHelp("ctrl+w h", "vorig paneel")),
 	TogglePreview: key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "preview aan/uit")),
 	Edit:          key.NewBinding(key.WithKeys("e"), key.WithHelp("e", "bewerk")),
 	EditAll:       key.NewBinding(key.WithKeys("E"), key.WithHelp("E", "bewerk alles")),
 	Help:          key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "alle toetsen")),
 	ToggleDone:    key.NewBinding(key.WithKeys("."), key.WithHelp(".", "afgeronde aan/uit")),
-	Create:        key.NewBinding(key.WithKeys("ctrl+n"), key.WithHelp("ctrl+n", "nieuw")),
+	Create:        key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "nieuw")),
+	Command:       key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "commando")),
 
 	ConfirmTyping: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "bevestig")),
 	CancelTyping:  key.NewBinding(key.WithKeys("ctrl+c", "esc"), key.WithHelp("esc", "annuleer")),
@@ -69,7 +83,7 @@ var Keys = KeyMap{
 	Parent:    key.NewBinding(key.WithKeys("h", "left", "backspace"), key.WithHelp("h", "terug")),
 	SearchBar: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "zoek")),
 
-	Tabs:     key.NewBinding(key.WithKeys("1", "2", "3", "4", "5"), key.WithHelp("1-5", "tab")),
+	Tabs:     key.NewBinding(key.WithKeys("1", "2", "3", "4", "5"), key.WithHelp("1-5/gt", "tab")),
 	Previous: key.NewBinding(key.WithKeys("["), key.WithHelp("[", "vorige")),
 	Next:     key.NewBinding(key.WithKeys("]"), key.WithHelp("]", "volgende")),
 	Today:    key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "vandaag")),
@@ -77,8 +91,14 @@ var Keys = KeyMap{
 	Plan:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "plan")),
 	NewNote:  key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "nieuwe note")),
 
-	PreviewDown: key.NewBinding(key.WithKeys("J", "shift+down"), key.WithHelp("J/K", "preview scrollen")),
-	PreviewUp:   key.NewBinding(key.WithKeys("K", "shift+up"), key.WithHelp("K", "preview omhoog")),
+	PreviewDown: key.NewBinding(key.WithKeys("ctrl+e", "shift+down"), key.WithHelp("ctrl+e/y", "preview scrollen")),
+	PreviewUp:   key.NewBinding(key.WithKeys("ctrl+y", "shift+up"), key.WithHelp("ctrl+y", "preview omhoog")),
+}
+
+// KeyOwner is a view that claims a key the root would otherwise handle, as
+// the reminders tab claims o for a new reminder.
+type KeyOwner interface {
+	OwnsKey(msg tea.KeyMsg) bool
 }
 
 // Short renders bindings for the help line: "e bewerk · / zoek".

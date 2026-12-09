@@ -159,37 +159,40 @@ noot tui                          # the vault that -V, -A or the current folder 
 noot -A tui
 ```
 
-`noot tui` opens the vault full-screen in the terminal (PowerShell, Windows Terminal and Linux terminals), with five tabs. Switch with `1`-`5`; quit with `q` or `esc`. `?` shows all keys of where you are.
+`noot tui` opens the vault full-screen in the terminal (PowerShell, Windows Terminal and Linux terminals), with five tabs. Switch with `1`-`5` or `gt`/`gT`; quit with `q` or `:q`. `?` shows all keys of where you are.
 
-The keys follow the defaults of [superfile](https://superfile.dev/list/hotkey-list) (`spf`):
+The keys follow nvim's normal mode:
 
 | Key | What |
 |---|---|
 | `j`/`k`, `↓`/`↑`, `pgdn`/`pgup` | Down/up in a list or note |
 | `enter`, `l`, `→` | Open: the selected note in your editor |
-| `tab`/`L`, `H` (`shift+←`) | Next/previous panel |
+| `gg` / `G` | First / last line or item |
+| `ctrl+d` / `ctrl+u`, `ctrl+f` / `ctrl+b` | Half a page / a page down or up (`pgdn`/`pgup` work too) |
+| `n` / `N` | Next / previous search result |
+| `ctrl+w w`, `ctrl+w l` / `ctrl+w h` (or `tab` / `shift+tab`) | Next / previous panel |
 | `/` | To the search bar |
 | `f` | Preview on/off |
 | `e` | Edit in your editor |
 | `E` | Edit everything: in Agenda the whole week |
-| `ctrl+n` | New (reminder) |
-| `o` | New note, in every tab (see below) |
+| `o` | New: a note, or in Herinneringen a reminder |
 | `.` | Show/hide done reminders and tasks (in Todo also `a`) |
+| `q`, `:q` (`:qa`, `:q!`) | Quit; `esc` does not quit |
 | `enter` / `esc` or `ctrl+c` | While typing: confirm / cancel |
 
-On top of that, where superfile has nothing: `J`/`K` (`shift+↓`/`↑`) to scroll the preview, `[` and `]` for previous/next day or week, `t` for today, `x` to tick off (in Todo also the space bar) and `p` to plan.
+On top of that, where nvim has nothing: `ctrl+e`/`ctrl+y` (`shift+↓`/`↑`) to scroll the preview, `[` and `]` for previous/next day or week, `t` for today, `x` to tick off (in Todo also the space bar) and `p` to plan.
 
 The tab names are Dutch, like the rest of the UI text:
 
 | Tab | What |
 |---|---|
-| **1 Zoeken** (search) | Press `/` to search; as in superfile the search bar has no focus at startup, so `1`-`5` switch tabs right away. A search bar with two panels under it: the results, which update while you type, and the selected note rendered. `#tag` in the query filters on tag. After typing, `tab`, `enter` or `esc` takes you to the results, which keep the arrows; the preview never gets the focus, as in superfile. The panel with the focus has a coloured border |
+| **1 Zoeken** (search) | Press `/` to search; as in nvim the search bar has no focus at startup, so `1`-`5` switch tabs right away. A search bar with two panels under it: the results, which update while you type, and the selected note rendered. `#tag` in the query filters on tag. After typing, `tab`, `enter` or `esc` takes you to the results, which keep the arrows, `n`/`N`, `gg`/`G` and `ctrl+d`/`ctrl+u`; the preview never gets the focus. The panel with the focus has a coloured border |
 | **2 Vandaag** (today) | The daily note (created when missing) |
 | **3 Agenda** | The weekly agenda day by day, opened at today. `↑`/`↓` (`j`/`k`) pick a day; `e` opens only that day in your editor and then saves it in the week file, like *Bewerken* (edit) per day in the web UI. If that day was changed elsewhere in the meantime, nothing is overwritten and the TUI keeps your text: `e` opens your version again. `E` edits the whole week |
-| **4 Herinneringen** (reminders) | The open reminders, overdue in red. With `ctrl+n` a due date follows after the text (empty is none), with `p` the day (empty is today) |
+| **4 Herinneringen** (reminders) | The open reminders, overdue in red. With `o` a due date follows after the text (empty is none), with `p` the day (empty is today) |
 | **5 Todo** | All tasks from reminders, backlog and weekly agendas (see [Todo](#todo)), grouped as Achterstallig (overdue), Vandaag (today), Deze week (this week), Later, Backlog and Klaar (done). `space` or `x` ticks off in the source file; if the line changed in the meantime nothing happens and the list reloads. A ticked backlog item moves to `## Done`; a reminder stays in `reminders.md`. `enter` or `e` opens the source file, `p` plans a reminder in the weekly agenda (reminders only; the other tasks are already in the agenda), `a` also shows the done ones |
 
-`o` makes a plain note from any tab, handy for a quick "today I learned": type the title, `enter`, then optional tags separated by spaces or commas (`til go`; a leading `#` is fine), `enter`. The note lands in `zettels/` with frontmatter, just like `noot new -t til -t go "Title"`, and opens in your editor; afterwards it is in the search index. `esc` cancels; an invalid tag shows an error and leaves the form open.
+`o` makes a plain note from any tab except Herinneringen (where `o` adds a reminder), handy for a quick "today I learned": type the title, `enter`, then optional tags separated by spaces or commas (`til go`; a leading `#` is fine), `enter`. The note lands in `zettels/` with frontmatter, just like `noot new -t til -t go "Title"`, and opens in your editor; afterwards it is in the search index. `esc` cancels; an invalid tag shows an error and leaves the form open.
 
 With `e` you open what you see in `$VISUAL` or `$EDITOR` (without those variables Notepad on Windows and `vi` on Linux), like `noot open`. When you close the editor the UI comes back and the index is updated. You write a day as on the command line: `2026-11-06`, `today`, `tomorrow`, `+3` or `friday` (the Dutch words `vandaag`, `morgen` and `vrijdag` work too). With `NO_COLOR` set everything is shown without colour.
 

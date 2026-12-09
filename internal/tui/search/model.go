@@ -56,9 +56,9 @@ const (
 const searchBarHeight = 3
 
 // Model is the search tab: a search bar over two panels, the results and the
-// preview of the selected note. The keys follow superfile: the results keep
-// the arrows, confirm opens the note, and the preview never takes the
-// keyboard; it scrolls with J/K.
+// preview of the selected note. The results keep the arrows and nvim's
+// motions, confirm opens the note, and the preview never takes the keyboard;
+// it scrolls with ctrl+e/ctrl+y.
 type Model struct {
 	ctx    context.Context
 	notes  Notes
@@ -76,7 +76,7 @@ type Model struct {
 	height      int
 }
 
-// New returns the search tab. As in superfile, the search bar takes the
+// New returns the search tab. As in nvim, the search bar takes the
 // keyboard only after /, so 1-5 switch tabs right after startup.
 func New(ctx context.Context, notes Notes, md kit.Markdown, ed kit.Editor) *Model {
 	in := textinput.New()
@@ -106,7 +106,7 @@ func (m *Model) Help() []key.Binding {
 	if m.focus == onSearchBar {
 		return []key.Binding{k.ConfirmTyping, k.CancelTyping, tabToResults, arrows}
 	}
-	return []key.Binding{k.ListDown, k.ListUp, k.Confirm, k.PreviewDown, k.PreviewUp, k.PageDown, k.PageUp, k.NextPanel, k.PreviousPanel, k.SearchBar, k.TogglePreview}
+	return []key.Binding{k.ListDown, k.ListUp, k.NextMatch, k.Confirm, k.PreviewDown, k.HalfPageDown, k.HalfPageUp, k.Top, k.Bottom, k.NextPanel, k.SearchBar, k.TogglePreview}
 }
 
 // Keys of the search bar that only exist while typing.
@@ -172,7 +172,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 	return nil
 }
 
-// searchBarKey handles typing. Superfile's typing keys win over all others;
+// searchBarKey handles typing. The typing keys win over all others;
 // tab also leaves the bar, so the results can be picked right away.
 func (m *Model) searchBarKey(msg tea.KeyMsg) tea.Cmd {
 	switch {
@@ -202,14 +202,22 @@ func (m *Model) searchBarKey(msg tea.KeyMsg) tea.Cmd {
 func (m *Model) resultsKey(msg tea.KeyMsg) tea.Cmd {
 	k := kit.Keys
 	switch {
-	case key.Matches(msg, k.ListUp):
+	case key.Matches(msg, k.ListUp, k.PrevMatch):
 		return m.move(-1)
-	case key.Matches(msg, k.ListDown):
+	case key.Matches(msg, k.ListDown, k.NextMatch):
 		return m.move(1)
 	case key.Matches(msg, k.PageUp):
 		return m.move(-m.perPage())
 	case key.Matches(msg, k.PageDown):
 		return m.move(m.perPage())
+	case key.Matches(msg, k.HalfPageUp):
+		return m.move(-max(m.perPage()/2, 1))
+	case key.Matches(msg, k.HalfPageDown):
+		return m.move(max(m.perPage()/2, 1))
+	case key.Matches(msg, k.Top):
+		return m.move(-len(m.hits))
+	case key.Matches(msg, k.Bottom):
+		return m.move(len(m.hits))
 	case key.Matches(msg, k.Confirm, k.Edit):
 		return m.edit()
 	case key.Matches(msg, k.PreviewDown):

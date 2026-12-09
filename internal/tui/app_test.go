@@ -17,6 +17,7 @@ import (
 type fakeView struct {
 	title     string
 	capturing bool
+	owns      string // a key the view claims before the root, as reminders claims o
 	inits     int
 	msgs      []tea.Msg
 	w, h      int
@@ -33,6 +34,7 @@ func (f *fakeView) Update(msg tea.Msg) tea.Cmd { f.msgs = append(f.msgs, msg); r
 func (f *fakeView) View() string               { return "body of " + f.title }
 func (f *fakeView) SetSize(w, h int)           { f.w, f.h = w, h }
 func (f *fakeView) Capturing() bool            { return f.capturing }
+func (f *fakeView) OwnsKey(k tea.KeyMsg) bool  { return f.owns != "" && k.String() == f.owns }
 func (f *fakeView) Help() []key.Binding {
 	return []key.Binding{key.NewBinding(key.WithKeys("z"), key.WithHelp("z", "keys of "+f.title))}
 }
@@ -46,19 +48,7 @@ func newTestApp() (Model, []*fakeView) {
 	return New("persoonlijk", kv...), views
 }
 
-func press(s string) tea.KeyMsg {
-	switch s {
-	case "tab":
-		return tea.KeyMsg{Type: tea.KeyTab}
-	case "shift+tab":
-		return tea.KeyMsg{Type: tea.KeyShiftTab}
-	case "ctrl+c":
-		return tea.KeyMsg{Type: tea.KeyCtrlC}
-	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
-	}
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
-}
+func press(s string) tea.KeyMsg { return kittest.Key(s) }
 
 func update(t *testing.T, m Model, msg tea.Msg) (Model, tea.Cmd) {
 	t.Helper()
@@ -146,10 +136,13 @@ func TestEditorErrorsShowUntilTheNextKey(t *testing.T) {
 
 func TestQuitUnlessAViewCaptures(t *testing.T) {
 	m, views := newTestApp()
-	for _, k := range []string{"q", "esc", "ctrl+c"} {
+	for _, k := range []string{"q", "ctrl+c"} {
 		if _, cmd := update(t, m, press(k)); !isQuit(cmd) {
 			t.Fatalf("%s quits", k)
 		}
+	}
+	if _, cmd := update(t, m, press("esc")); isQuit(cmd) {
+		t.Fatal("esc does not quit, as in nvim")
 	}
 	views[0].capturing = true
 	for _, k := range []string{"q", "esc", "ctrl+c", "2", "?"} {
@@ -166,7 +159,7 @@ func TestHelpOverlayListsAllKeys(t *testing.T) {
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	m, _ = update(t, m, press("?"))
 	out := m.View()
-	for _, want := range []string{"keys of Zoeken", "1-5", "q/esc", "?"} {
+	for _, want := range []string{"keys of Zoeken", "1-5/gt", ":q", "?", "nvim"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help lacks %q:\n%s", want, out)
 		}
@@ -280,5 +273,149 @@ func TestHelpNamesTheNewNoteKey(t *testing.T) {
 	}
 	if m, _ := newTestApp(); strings.Contains(m.View(), "nieuwe note") {
 		t.Fatal("without a form there is no o")
+	}
+}
+
+// keys sends every key name in turn.
+func keys(t *testing.T, m Model, names ...string) (Model, tea.Cmd) {
+	t.Helper()
+	var cmd tea.Cmd
+	for _, n := range names {
+		m, cmd = update(t, m, press(n))
+	}
+	return m, cmd
+}
+
+func TestColonCommandsQuitLikeNvim(t *testing.T) {
+	for _, c := range []string{"q", "qa", "q!", "qa!", "quit"} {
+		m, _ := newTestApp()
+		m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
+		m, _ = keys(t, m, ":")
+		if !strings.Contains(m.View(), ":") {
+			t.Fatalf("the command line shows:\n%s", m.View())
+		}
+		if _, cmd := keys(t, m, c, "enter"); !isQuit(cmd) {
+			t.Fatalf(":%s quits", c)
+		}
+	}
+}
+
+func TestTheCommandLineHasTheKeyboard(t *testing.T) {
+	m, views := newTestApp()
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	m, cmd := keys(t, m, ":", "2", "q")
+	if isQuit(cmd) || m.active != 0 || len(views[0].msgs) != 0 {
+		t.Fatal("keys after : are typed into the command line")
+	}
+	m, cmd = keys(t, m, "esc")
+	if isQuit(cmd) || m.cmdline {
+		t.Fatal("esc closes the command line")
+	}
+	m, _ = keys(t, m, ":", "wat", "enter")
+	if m.cmdline || !strings.Contains(m.View(), "Onbekend commando: wat") {
+		t.Fatalf("an unknown command is reported:\n%s", m.View())
+	}
+	m, _ = keys(t, m, ":", "enter")
+	if m.cmdline {
+		t.Fatal("an empty command closes the line")
+	}
+}
+
+func TestGGGoesToTheTopOfTheView(t *testing.T) {
+	m, views := newTestApp()
+	m, _ = keys(t, m, "g", "g")
+	if len(views[0].msgs) != 1 || views[0].msgs[0].(tea.KeyMsg).Type != tea.KeyHome {
+		t.Fatalf("gg sends home to the view, got %v", views[0].msgs)
+	}
+	m, _ = keys(t, m, "G")
+	if len(views[0].msgs) != 2 || views[0].msgs[1].(tea.KeyMsg).String() != "G" {
+		t.Fatalf("G is the view's own, got %v", views[0].msgs)
+	}
+	keys(t, m, "g", "j")
+	if last := views[0].msgs[len(views[0].msgs)-1].(tea.KeyMsg).String(); last != "j" {
+		t.Fatalf("g then another key: the g is dropped, the key handled, got %v", views[0].msgs)
+	}
+}
+
+func TestGtAndGTSwitchTabs(t *testing.T) {
+	m, views := newTestApp()
+	m, _ = keys(t, m, "g", "t")
+	if m.active != 1 || views[1].inits != 1 {
+		t.Fatalf("gt opens the next tab, active %d", m.active)
+	}
+	m, _ = keys(t, m, "g", "T", "g", "T")
+	if m.active != 2 {
+		t.Fatalf("gT wraps to the last tab, active %d", m.active)
+	}
+	if m, _ = keys(t, m, "g", "t"); m.active != 0 {
+		t.Fatalf("gt wraps to the first tab, active %d", m.active)
+	}
+}
+
+func TestCtrlWSwitchesPanels(t *testing.T) {
+	m, views := newTestApp()
+	keys(t, m, "ctrl+w", "w", "ctrl+w", "l", "ctrl+w", "h", "ctrl+w", "ctrl+w")
+	var got []string
+	for _, msg := range views[0].msgs {
+		got = append(got, msg.(tea.KeyMsg).String())
+	}
+	if want := []string{"tab", "tab", "shift+tab", "tab"}; strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("ctrl+w sends %v, want %v", got, want)
+	}
+}
+
+func TestAViewThatOwnsOKeepsIt(t *testing.T) {
+	m, views, form := newTestAppWithForm()
+	views[0].owns = "o"
+	keys(t, m, "o")
+	if form.open || len(views[0].msgs) != 1 {
+		t.Fatal("o goes to the view that claims it")
+	}
+}
+
+// runes is what a terminal delivers when keys come in faster than they are
+// read: one message with several runes.
+func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+
+func TestKeysThatArriveTogetherAreHandledOneByOne(t *testing.T) {
+	m, views, form := newTestAppWithForm()
+	m, _ = update(t, m, runes("gt"))
+	if m.active != 1 {
+		t.Fatalf("gt in one message opens the next tab, active %d", m.active)
+	}
+	m, _ = update(t, m, runes("1o"))
+	if m.active != 0 || !form.open {
+		t.Fatalf("1o: active %d, form open %v", m.active, form.open)
+	}
+	if len(form.msgs) != 0 {
+		t.Fatalf("the o that opened the form is not typed into it, got %v", form.msgs)
+	}
+	form.open = false
+	m, _ = update(t, m, runes("oKaas"))
+	if k, ok := form.msgs[len(form.msgs)-1].(tea.KeyMsg); !ok || k.String() != "Kaas" {
+		t.Fatalf("the rest after o goes to the form in one piece, got %v", form.msgs)
+	}
+	form.open = false
+	if _, cmd := update(t, m, runes(":q")); isQuit(cmd) {
+		t.Fatal(":q needs enter")
+	}
+	m, _ = update(t, m, runes(":q"))
+	if _, cmd := update(t, m, press("enter")); !isQuit(cmd) {
+		t.Fatal(":q then enter quits")
+	}
+	m, _ = update(t, m, press("esc"))
+	views[0].capturing = true
+	update(t, m, runes("qa"))
+	if k := views[0].msgs[len(views[0].msgs)-1].(tea.KeyMsg); k.String() != "qa" {
+		t.Fatal("a view that captures gets the runes as they came")
+	}
+}
+
+func TestHelpLeavesOutTheNewNoteKeyWhereTheViewOwnsIt(t *testing.T) {
+	m, views, _ := newTestAppWithForm()
+	views[0].owns = "o"
+	m, _ = update(t, m, tea.WindowSizeMsg{Width: 200, Height: 30})
+	if out := m.View(); strings.Contains(out, "o nieuwe note") {
+		t.Fatalf("o is the view's here:\n%s", out)
 	}
 }
