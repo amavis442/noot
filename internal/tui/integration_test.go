@@ -92,7 +92,12 @@ func TestTabPicksASearchResult(t *testing.T) {
 	}
 	ed := &kittest.Editor{}
 	tm := start(t, svc, ed)
-	tm.Type("/rogge")
+	// The query goes in as one message, as when pasted: typed key by key,
+	// each prefix is a search of its own, and "r" ranks the two notes the
+	// other way round. If that list shows before tab and j, j picks from it
+	// and the selection stays on that note once "rogge" answers (#35).
+	tm.Type("/")
+	tm.Send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("rogge")})
 	waitFor(t, tm, "brood.md")
 	tm.Send(tea.KeyMsg{Type: tea.KeyTab})
 	tm.Type("je")
