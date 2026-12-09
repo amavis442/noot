@@ -228,16 +228,16 @@ func newTestAppWithForm() (Model, []*fakeView, *fakeForm) {
 	return m.WithNewNote(form), views, form
 }
 
-func TestNOpensTheNewNoteFormInEveryTab(t *testing.T) {
+func TestOOpensTheNewNoteFormInEveryTab(t *testing.T) {
 	m, views, form := newTestAppWithForm()
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	if form.w != 100 || form.h != 30-chromeHeight {
 		t.Fatalf("form got %dx%d", form.w, form.h)
 	}
 	m, _ = update(t, m, press("2"))
-	m, _ = update(t, m, press("n"))
+	m, _ = update(t, m, press("o"))
 	if !form.open || len(views[1].msgs) != 0 {
-		t.Fatalf("n opens the form, the view gets nothing: open %v, msgs %v", form.open, views[1].msgs)
+		t.Fatalf("o opens the form, the view gets nothing: open %v, msgs %v", form.open, views[1].msgs)
 	}
 	out := m.View()
 	if !strings.Contains(out, "new note form") || strings.Contains(out, "body of Vandaag") {
@@ -255,12 +255,12 @@ func TestNOpensTheNewNoteFormInEveryTab(t *testing.T) {
 	}
 }
 
-func TestNBelongsToAViewThatCaptures(t *testing.T) {
+func TestOBelongsToAViewThatCaptures(t *testing.T) {
 	m, views, form := newTestAppWithForm()
 	views[0].capturing = true
-	update(t, m, press("n"))
+	update(t, m, press("o"))
 	if form.open || len(views[0].msgs) != 1 {
-		t.Fatal("n is typed into the view's text field")
+		t.Fatal("o is typed into the view's text field")
 	}
 }
 
@@ -275,10 +275,10 @@ func TestFormGetsOtherMessagesToo(t *testing.T) {
 func TestHelpNamesTheNewNoteKey(t *testing.T) {
 	m, _, _ := newTestAppWithForm()
 	m, _ = update(t, m, tea.WindowSizeMsg{Width: 200, Height: 30})
-	if out := m.View(); !strings.Contains(out, "n nieuwe note") {
-		t.Fatalf("help line lacks n:\n%s", out)
+	if out := m.View(); !strings.Contains(out, "o nieuwe note") {
+		t.Fatalf("help line lacks o:\n%s", out)
 	}
 	if m, _ := newTestApp(); strings.Contains(m.View(), "nieuwe note") {
-		t.Fatal("without a form there is no n")
+		t.Fatal("without a form there is no o")
 	}
 }

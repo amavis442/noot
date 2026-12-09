@@ -40,7 +40,7 @@ func New(vault string, views ...kit.View) Model {
 	return Model{vault: vault, views: views}
 }
 
-// WithNewNote returns m with the form that n opens in every tab.
+// WithNewNote returns m with the form that o opens in every tab.
 func (m Model) WithNewNote(f Form) Model {
 	m.form = f
 	return m

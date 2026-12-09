@@ -211,7 +211,7 @@ func TestNewNoteIsWrittenIndexedAndOpened(t *testing.T) {
 	tm := start(t, svc, ed)
 	tm.Type("2")
 	waitFor(t, tm, "zaterdag 31 oktober 2026")
-	tm.Type("n")
+	tm.Type("o")
 	waitFor(t, tm, "Titel")
 	tm.Type("Defer runs LIFO")
 	tm.Send(tea.KeyMsg{Type: tea.KeyEnter})

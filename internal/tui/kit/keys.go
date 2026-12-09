@@ -75,7 +75,7 @@ var Keys = KeyMap{
 	Today:    key.NewBinding(key.WithKeys("t"), key.WithHelp("t", "vandaag")),
 	Done:     key.NewBinding(key.WithKeys("x"), key.WithHelp("x", "klaar")),
 	Plan:     key.NewBinding(key.WithKeys("p"), key.WithHelp("p", "plan")),
-	NewNote:  key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "nieuwe note")),
+	NewNote:  key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "nieuwe note")),
 
 	PreviewDown: key.NewBinding(key.WithKeys("J", "shift+down"), key.WithHelp("J/K", "preview scrollen")),
 	PreviewUp:   key.NewBinding(key.WithKeys("K", "shift+up"), key.WithHelp("K", "preview omhoog")),

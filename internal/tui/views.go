@@ -41,7 +41,7 @@ func Views(ctx context.Context, p Ports, o Options) []kit.View {
 	}
 }
 
-// NewNote returns the form that n opens in every tab, for Model.WithNewNote.
+// NewNote returns the form that o opens in every tab, for Model.WithNewNote.
 func NewNote(ctx context.Context, p Ports, o Options) *newnote.Model {
 	return newnote.New(ctx, p.NewNote, o.Editor, o.Now)
 }

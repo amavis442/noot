@@ -35,7 +35,7 @@ switch panels, / searches, f toggles the preview, ? lists every key, q/esc
 quits. J/K scroll the preview, which never takes the keyboard. While typing,
 enter confirms and esc/ctrl+c cancels. 1-5 switch tabs.
 
-n makes a new note in every tab: it asks for a title and optional tags
+o makes a new note in every tab: it asks for a title and optional tags
 (e.g. "til go"), writes the note to zettels/ and opens it in the editor.
 
 Needs an interactive terminal; scripts and agents use the other commands.`,

@@ -173,7 +173,7 @@ The keys follow the defaults of [superfile](https://superfile.dev/list/hotkey-li
 | `e` | Edit in your editor |
 | `E` | Edit everything: in Agenda the whole week |
 | `ctrl+n` | New (reminder) |
-| `n` | New note, in every tab (see below) |
+| `o` | New note, in every tab (see below) |
 | `.` | Show/hide done reminders and tasks (in Todo also `a`) |
 | `enter` / `esc` or `ctrl+c` | While typing: confirm / cancel |
 
@@ -189,7 +189,7 @@ The tab names are Dutch, like the rest of the UI text:
 | **4 Herinneringen** (reminders) | The open reminders, overdue in red. With `ctrl+n` a due date follows after the text (empty is none), with `p` the day (empty is today) |
 | **5 Todo** | All tasks from reminders, backlog and weekly agendas (see [Todo](#todo)), grouped as Achterstallig (overdue), Vandaag (today), Deze week (this week), Later, Backlog and Klaar (done). `space` or `x` ticks off in the source file; if the line changed in the meantime nothing happens and the list reloads. A ticked backlog item moves to `## Done`; a reminder stays in `reminders.md`. `enter` or `e` opens the source file, `p` plans a reminder in the weekly agenda (reminders only; the other tasks are already in the agenda), `a` also shows the done ones |
 
-`n` makes a plain note from any tab, handy for a quick "today I learned": type the title, `enter`, then optional tags separated by spaces or commas (`til go`; a leading `#` is fine), `enter`. The note lands in `zettels/` with frontmatter, just like `noot new -t til -t go "Title"`, and opens in your editor; afterwards it is in the search index. `esc` cancels; an invalid tag shows an error and leaves the form open.
+`o` makes a plain note from any tab, handy for a quick "today I learned": type the title, `enter`, then optional tags separated by spaces or commas (`til go`; a leading `#` is fine), `enter`. The note lands in `zettels/` with frontmatter, just like `noot new -t til -t go "Title"`, and opens in your editor; afterwards it is in the search index. `esc` cancels; an invalid tag shows an error and leaves the form open.
 
 With `e` you open what you see in `$VISUAL` or `$EDITOR` (without those variables Notepad on Windows and `vi` on Linux), like `noot open`. When you close the editor the UI comes back and the index is updated. You write a day as on the command line: `2026-11-06`, `today`, `tomorrow`, `+3` or `friday` (the Dutch words `vandaag`, `morgen` and `vrijdag` work too). With `NO_COLOR` set everything is shown without colour.
 
