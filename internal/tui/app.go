@@ -25,11 +25,25 @@ type Model struct {
 	height int
 	notice error // shown on the help line until the next key
 	help   bool  // the ? overlay with every key is open
+	form   Form  // the new-note form; nil when there is none
+}
+
+// Form is a form the root opens over the active view, such as the new-note
+// form. While it is open it has the keyboard and replaces the view.
+type Form interface {
+	kit.View
+	Open()
 }
 
 // New returns the root model showing views as tabs, the first one active.
 func New(vault string, views ...kit.View) Model {
 	return Model{vault: vault, views: views}
+}
+
+// WithNewNote returns m with the form that n opens in every tab.
+func (m Model) WithNewNote(f Form) Model {
+	m.form = f
+	return m
 }
 
 // Init loads the first tab; the others load when they are opened.
@@ -45,6 +59,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		for _, v := range m.views {
 			v.SetSize(msg.Width, max(msg.Height-chromeHeight, 1))
 		}
+		if m.form != nil {
+			m.form.SetSize(msg.Width, max(msg.Height-chromeHeight, 1))
+		}
 		return m, nil
 	case tea.KeyMsg:
 		m.notice = nil
@@ -52,9 +69,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case kit.EditedMsg:
 		m.notice = msg.Err
 	}
-	cmds := make([]tea.Cmd, 0, len(m.views))
+	cmds := make([]tea.Cmd, 0, len(m.views)+1)
 	for _, v := range m.views {
 		cmds = append(cmds, v.Update(msg))
+	}
+	if m.form != nil {
+		cmds = append(cmds, m.form.Update(msg))
 	}
 	return m, tea.Batch(cmds...)
 }
@@ -67,12 +87,17 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case m.help:
 		m.help = false
 		return m, nil
+	case m.formOpen():
+		return m, m.form.Update(msg)
 	case v.Capturing():
 		return m, v.Update(msg)
 	case key.Matches(msg, kit.Keys.Quit), msg.String() == "ctrl+c":
 		return m, tea.Quit
 	case key.Matches(msg, kit.Keys.Help):
 		m.help = true
+		return m, nil
+	case m.form != nil && key.Matches(msg, kit.Keys.NewNote):
+		m.form.Open()
 		return m, nil
 	case key.Matches(msg, kit.Keys.Tabs):
 		if i := int(msg.String()[0] - '1'); i < len(m.views) {
@@ -84,8 +109,22 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 // globalKeys are the root's keys, for the help line and the overlay.
-func globalKeys() []key.Binding {
-	return []key.Binding{kit.Keys.Help, kit.Keys.Tabs, kit.Keys.Quit}
+func (m Model) globalKeys() []key.Binding {
+	keys := []key.Binding{kit.Keys.Help, kit.Keys.Tabs}
+	if m.form != nil {
+		keys = append(keys, kit.Keys.NewNote)
+	}
+	return append(keys, kit.Keys.Quit)
+}
+
+func (m Model) formOpen() bool { return m.form != nil && m.form.Capturing() }
+
+// current is what fills the body: the open form, or else the active view.
+func (m Model) current() kit.View {
+	if m.formOpen() {
+		return m.form
+	}
+	return m.views[m.active]
 }
 
 // open makes view i the active tab and reloads it.
@@ -112,15 +151,15 @@ func (m Model) View() string {
 	bar := lipgloss.JoinHorizontal(lipgloss.Top, tabs...)
 	divider := kit.Divider.Render(strings.Repeat("─", max(m.width, 1)))
 	height := max(m.height-chromeHeight, 1)
-	content := m.views[m.active].View()
+	content := m.current().View()
 	if m.help {
 		content = m.helpOverlay()
 	}
 	body := lipgloss.NewStyle().Height(height).MaxHeight(height).Render(content)
 	// The root's keys come first, so ? stays in sight on a narrow terminal.
-	keys := append(globalKeys(), m.views[m.active].Help()...)
-	if m.views[m.active].Capturing() {
-		keys = m.views[m.active].Help()
+	keys := append(m.globalKeys(), m.views[m.active].Help()...)
+	if m.current().Capturing() {
+		keys = m.current().Help()
 	}
 	help := kit.Help.Render(kit.Short(keys...))
 	if m.notice != nil {
@@ -133,7 +172,7 @@ func (m Model) View() string {
 func (m Model) helpOverlay() string {
 	var b strings.Builder
 	b.WriteString(kit.Heading.Render("Toetsen · "+m.views[m.active].Title()) + "\n\n")
-	for _, k := range append(m.views[m.active].Help(), globalKeys()...) {
+	for _, k := range append(m.views[m.active].Help(), m.globalKeys()...) {
 		h := k.Help()
 		fmt.Fprintf(&b, "  %s  %s\n", kit.Selected.Render(fmt.Sprintf("%-12s", h.Key)), h.Desc)
 	}

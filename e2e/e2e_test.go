@@ -1054,7 +1054,7 @@ func TestTUINeedsATerminal(t *testing.T) {
 	if _, err := os.Stat(e.path("v/journal/" + time.Now().Format("2006-01-02") + ".md")); err == nil {
 		t.Error("the journal is not created when the UI does not start")
 	}
-	contains(t, "tui help", e.ok("tui", "--help"), "Search", "Today", "Agenda", "Reminders", "$EDITOR")
+	contains(t, "tui help", e.ok("tui", "--help"), "Search", "Today", "Agenda", "Reminders", "$EDITOR", "new note")
 	contains(t, "root help", e.ok("--help"), "tui")
 }
 

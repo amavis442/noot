@@ -35,6 +35,9 @@ switch panels, / searches, f toggles the preview, ? lists every key, q/esc
 quits. J/K scroll the preview, which never takes the keyboard. While typing,
 enter confirms and esc/ctrl+c cancels. 1-5 switch tabs.
 
+n makes a new note in every tab: it asks for a title and optional tags
+(e.g. "til go"), writes the note to zettels/ and opens it in the editor.
+
 Needs an interactive terminal; scripts and agents use the other commands.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -42,13 +45,14 @@ Needs an interactive terminal; scripts and agents use the other commands.`,
 				return errors.New("noot tui needs an interactive terminal; in scripts use search, today, agenda or reminder")
 			}
 			return run(cmd, opts, true, func(e *env) error {
-				ports := tui.Ports{Notes: e.svc, Journal: e.svc, Agenda: e.svc, Reminders: e.svc, Todo: e.svc}
-				views := tui.Views(e.ctx, ports, tui.Options{
+				ports := tui.Ports{Notes: e.svc, Journal: e.svc, Agenda: e.svc, Reminders: e.svc, Todo: e.svc, NewNote: e.svc}
+				opts := tui.Options{
 					Editor:   kit.External{Abs: e.svc.Vault.Abs},
 					Markdown: kit.NewGlamour(markdownStyle()),
 					Now:      time.Now,
-				})
-				_, err := tea.NewProgram(tui.New(e.name, views...), tea.WithAltScreen(), tea.WithContext(e.ctx)).Run()
+				}
+				m := tui.New(e.name, tui.Views(e.ctx, ports, opts)...).WithNewNote(tui.NewNote(e.ctx, ports, opts))
+				_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithContext(e.ctx)).Run()
 				return err
 			})
 		},
