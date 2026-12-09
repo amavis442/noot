@@ -24,16 +24,18 @@ func cmdTUI(opts *options) *cobra.Command {
   2 Today       the journal note of a day; [ and ] browse days
   3 Agenda      the weekly agenda, day by day, opened at today; [ and ] browse weeks,
                 arrows pick a day, e edits that day only, E the whole week
-  4 Reminders   add (ctrl+n), tick off (x), plan into the agenda (p), show done ones (.)
+  4 Reminders   add (o), tick off (x), plan into the agenda (p), show done ones (.)
   5 Todo        every task of reminders, backlog and week agendas by when it is due;
                 space/x ticks off, enter opens the source file, p plans a reminder,
                 a shows done ones
 
-The keys follow superfile's defaults: j/k or arrows move, enter/l/right opens
-the selected note in $VISUAL / $EDITOR (e does too, in every tab), tab/L and H
-switch panels, / searches, f toggles the preview, ? lists every key, q/esc
-quits. J/K scroll the preview, which never takes the keyboard. While typing,
-enter confirms and esc/ctrl+c cancels. 1-5 switch tabs.
+The keys follow nvim's normal mode: j/k or arrows move, gg/G jump to the
+first/last line, ctrl+d/ctrl+u move half a page, ctrl+f/ctrl+b a page,
+n/N go to the next/previous search result, enter/l/right opens the selected
+note in $VISUAL / $EDITOR (e does too, in every tab), ctrl+w w/l/h (or tab)
+switch panels, / searches, f toggles the preview, ? lists every key, q or :q
+quits. ctrl+e/ctrl+y scroll the preview, which never takes the keyboard.
+While typing, enter confirms and esc/ctrl+c cancels. 1-5 and gt/gT switch tabs.
 
 o makes a new note in every tab: it asks for a title and optional tags
 (e.g. "til go"), writes the note to zettels/ and opens it in the editor.

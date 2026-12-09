@@ -70,6 +70,24 @@ func TestPaneScrollsOnListAndPageKeysOnly(t *testing.T) {
 	if !p.Scroll(kittest.Key("pgdown")) || shows(p, "regel 2") || !shows(p, "regel 5") {
 		t.Fatalf("pgdown scrolls a page:\n%s", p.View())
 	}
+	if !p.Scroll(kittest.Key("ctrl+f")) || !shows(p, "regel 8") {
+		t.Fatalf("ctrl+f scrolls a page:\n%s", p.View())
+	}
+	if !p.Scroll(kittest.Key("ctrl+b")) || !shows(p, "regel 5") || shows(p, "regel 8") {
+		t.Fatalf("ctrl+b scrolls a page back:\n%s", p.View())
+	}
+	if !p.Scroll(kittest.Key("ctrl+d")) || !shows(p, "regel 7") || shows(p, "regel 5") {
+		t.Fatalf("ctrl+d scrolls half a page:\n%s", p.View())
+	}
+	if !p.Scroll(kittest.Key("ctrl+u")) || !shows(p, "regel 5") {
+		t.Fatalf("ctrl+u scrolls half a page back:\n%s", p.View())
+	}
+	if !p.Scroll(kittest.Key("G")) || !shows(p, "regel 30") {
+		t.Fatalf("G goes to the end:\n%s", p.View())
+	}
+	if !p.Scroll(kittest.Key("home")) || !shows(p, "regel 1") {
+		t.Fatalf("home (gg) goes to the top:\n%s", p.View())
+	}
 	for _, k := range []string{"h", "l", "f"} {
 		if p.Scroll(kittest.Key(k)) {
 			t.Fatalf("%s is not a scroll key", k)

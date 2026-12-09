@@ -62,7 +62,7 @@ func (p *Pane) ScrollTo(text string) {
 	}
 }
 
-// Scroll scrolls on the list and page keys and reports whether msg was one.
+// Scroll scrolls on the list, page and gg/G keys and reports whether msg was one.
 // The viewport's own keys are not used: they would take h, l and f, which
 // mean something else here.
 func (p *Pane) Scroll(msg tea.KeyMsg) bool {
@@ -75,6 +75,14 @@ func (p *Pane) Scroll(msg tea.KeyMsg) bool {
 		p.vp.PageUp()
 	case key.Matches(msg, Keys.PageDown):
 		p.vp.PageDown()
+	case key.Matches(msg, Keys.HalfPageUp):
+		p.vp.HalfPageUp()
+	case key.Matches(msg, Keys.HalfPageDown):
+		p.vp.HalfPageDown()
+	case key.Matches(msg, Keys.Top):
+		p.vp.GotoTop()
+	case key.Matches(msg, Keys.Bottom):
+		p.vp.GotoBottom()
 	default:
 		return false
 	}

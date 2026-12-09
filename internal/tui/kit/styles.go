@@ -46,7 +46,7 @@ func BoxInner(width, height int) (int, int) {
 }
 
 // Box draws content in a rounded panel of exactly width x height cells. The
-// focused panel's border has the accent colour, as in superfile.
+// focused panel's border has the accent colour.
 func Box(content string, width, height int, focused bool) string {
 	border := panel
 	if focused {

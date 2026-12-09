@@ -142,6 +142,14 @@ func (m *Model) listKey(msg tea.KeyMsg) tea.Cmd {
 		m.cursor = max(m.cursor-m.rows(), 0)
 	case key.Matches(msg, k.PageDown):
 		m.cursor = min(m.cursor+m.rows(), max(len(m.list)-1, 0))
+	case key.Matches(msg, k.HalfPageUp):
+		m.cursor = max(m.cursor-max(m.rows()/2, 1), 0)
+	case key.Matches(msg, k.HalfPageDown):
+		m.cursor = min(m.cursor+max(m.rows()/2, 1), max(len(m.list)-1, 0))
+	case key.Matches(msg, k.Top):
+		m.cursor = 0
+	case key.Matches(msg, k.Bottom):
+		m.cursor = max(len(m.list)-1, 0)
 	case key.Matches(msg, showDone):
 		m.all = !m.all
 		return m.reload()
@@ -168,7 +176,7 @@ func (m *Model) listKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// fieldKey handles typing in the planning field; superfile's typing keys win.
+// fieldKey handles typing in the planning field; the typing keys win.
 func (m *Model) fieldKey(msg tea.KeyMsg) tea.Cmd {
 	switch {
 	case key.Matches(msg, kit.Keys.CancelTyping):

@@ -100,9 +100,9 @@ func TestCompletesTheSelectedReminder(t *testing.T) {
 func TestAddsAReminderWithADueDate(t *testing.T) {
 	m, f, _ := newModel()
 	kittest.Run(t, m, m.Init())
-	kittest.Type(t, m, "ctrl+n")
+	kittest.Type(t, m, "o")
 	if !m.Capturing() {
-		t.Fatal("ctrl+n opens a text field")
+		t.Fatal("o opens a text field")
 	}
 	kittest.Type(t, m, "Kaas kopen", "enter", "monday", "enter")
 	if m.Capturing() {
@@ -120,12 +120,12 @@ func TestAddsAReminderWithADueDate(t *testing.T) {
 func TestAddWithoutDueDateAndCancel(t *testing.T) {
 	m, f, _ := newModel()
 	kittest.Run(t, m, m.Init())
-	kittest.Type(t, m, "ctrl+n", "Zonder datum", "enter", "enter")
+	kittest.Type(t, m, "o", "Zonder datum", "enter", "enter")
 	if got := f.list[len(f.list)-1]; got.Text != "Zonder datum" || got.Due != "" {
 		t.Fatalf("added %+v", got)
 	}
 	n := len(f.list)
-	kittest.Type(t, m, "ctrl+n", "Toch niet", "esc")
+	kittest.Type(t, m, "o", "Toch niet", "esc")
 	if len(f.list) != n || m.Capturing() {
 		t.Fatal("esc cancels adding")
 	}
@@ -135,7 +135,7 @@ func TestABadDateKeepsTheFieldOpen(t *testing.T) {
 	m, f, _ := newModel()
 	kittest.Run(t, m, m.Init())
 	n := len(f.list)
-	kittest.Type(t, m, "ctrl+n", "Iets", "enter", "ooit", "enter")
+	kittest.Type(t, m, "o", "Iets", "enter", "ooit", "enter")
 	if len(f.list) != n || !m.Capturing() {
 		t.Fatal("a bad date adds nothing and keeps the field open")
 	}
@@ -166,9 +166,9 @@ func TestCtrlCCancelsTypingAndAIsJustAKey(t *testing.T) {
 	n := len(f.list)
 	kittest.Type(t, m, "a")
 	if m.Capturing() {
-		t.Fatal("a does nothing; ctrl+n adds, as in superfile")
+		t.Fatal("a does nothing; o adds, as in nvim")
 	}
-	kittest.Type(t, m, "ctrl+n", "Iets", "ctrl+c")
+	kittest.Type(t, m, "o", "Iets", "ctrl+c")
 	if m.Capturing() || len(f.list) != n {
 		t.Fatal("ctrl+c cancels typing")
 	}
@@ -190,5 +190,25 @@ func TestEmptyList(t *testing.T) {
 	kittest.Type(t, m, "x", "p", "enter")
 	if out := m.View(); !strings.Contains(out, "Geen open herinneringen") {
 		t.Fatalf("view:\n%s", out)
+	}
+}
+
+func TestTheTabOwnsO(t *testing.T) {
+	m, _, _ := newModel()
+	if !m.OwnsKey(kittest.Key("o")) || m.OwnsKey(kittest.Key("j")) {
+		t.Fatal("o is the tab's, so the root does not open a new note here")
+	}
+}
+
+func TestGAndGGJumpToTheEnds(t *testing.T) {
+	m, _, _ := newModel()
+	kittest.Run(t, m, m.Init())
+	kittest.Type(t, m, "G")
+	if out := m.View(); !strings.Contains(out, "▸ [ ] Brood bakken") {
+		t.Fatalf("G selects the last reminder:\n%s", out)
+	}
+	kittest.Type(t, m, "home")
+	if out := m.View(); !strings.Contains(out, "▸ [ ] Tandarts bellen") {
+		t.Fatalf("home (gg) selects the first:\n%s", out)
 	}
 }
