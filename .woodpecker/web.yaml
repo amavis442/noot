@@ -1,0 +1,18 @@
+# Port of the "web" job: React frontend in web/.
+when:
+  - event: push
+    branch: main
+  - event: pull_request
+    branch: main
+  - event: manual
+
+steps:
+  - name: web
+    image: node:lts
+    directory: web
+    commands:
+      - npm ci
+      # Vitest + Testing Library.
+      - npm test
+      # Type check + production build into web/dist.
+      - npm run build

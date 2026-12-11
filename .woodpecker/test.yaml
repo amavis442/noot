@@ -1,0 +1,14 @@
+# Port of the "test" job. Linux only: this lab has no Windows agent.
+when:
+  - event: push
+    branch: main
+  - event: pull_request
+    branch: main
+  - event: manual
+
+steps:
+  - name: make test
+    image: golang:1.24
+    commands:
+      # go vet + unit, integration and e2e tests.
+      - make test

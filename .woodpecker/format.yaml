@@ -1,0 +1,19 @@
+# Port of the "format" job in noot's .github/workflows/ci.yml.
+when:
+  - event: push
+    branch: main
+  - event: pull_request
+    branch: main
+  - event: manual
+
+steps:
+  - name: gofmt
+    image: golang:1.24
+    commands:
+      - |
+        unformatted="$(gofmt -l .)"
+        if [ -n "$unformatted" ]; then
+          echo "These files are not gofmt-formatted (run: make fmt):"
+          echo "$unformatted"
+          exit 1
+        fi

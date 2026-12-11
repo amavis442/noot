@@ -1,0 +1,32 @@
+# Release on a version tag: release binaries for linux and windows (amd64 + arm64),
+# with the web frontend embedded, published as a Gitea release with sha256sum.txt.
+# Needs the repo secret gitea_token (Gitea token: write:repository, read:misc).
+when:
+  - event: tag
+    ref: refs/tags/v*
+
+steps:
+  - name: web
+    image: node:lts
+    directory: web
+    commands:
+      - npm ci
+      - npm run build
+
+  - name: dist
+    image: golang:1.24
+    commands:
+      # web/dist comes from the previous step. NPM=true turns the npm calls in
+      # `make dist`'s web prerequisite into no-ops (this image has no Node.js).
+      - make dist VERSION="$CI_COMMIT_TAG" NPM=true
+      # Checksums made inside dist/ so the file lists bare names and
+      # `sha256sum -c sha256sum.txt` works next to the downloaded binaries.
+      - cd dist && sha256sum noot-* > sha256sum.txt && cat sha256sum.txt
+
+  - name: publish
+    image: woodpeckerci/plugin-release
+    settings:
+      api_key:
+        from_secret: gitea_token
+      files: dist/*
+      title: ${CI_COMMIT_TAG}
