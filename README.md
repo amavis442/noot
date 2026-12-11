@@ -298,6 +298,11 @@ or an ordinary link: [text](../projects/startpage.md). #refactoring #go/patterns
 - `noot new` gives every note a ULID: 26 characters, unique without looking at the rest of the vault, and still sorted by creation time. An id of your own is fine too; any text will do, also the timestamps (`20261024130512`) from older notes.
 - An existing Obsidian vault just works. Logseq graphs with Markdown too, although block references (`((uuid))`) are not supported yet.
 
+## CI
+
+- **GitHub Actions** (`.github/workflows/ci.yml`): gofmt, `make test` on Linux and Windows, and the web frontend, for every pull request to `main` and every push to `main`.
+- **Woodpecker CI** (`.woodpecker/`), on a self-hosted Gitea copy of the repo: the same checks on Linux (`format`, `test`, `web`), plus `release.yaml`, which on a `v*` tag runs `make dist` and publishes a Gitea release with the binaries and `sha256sum.txt`. It needs the repo secret `gitea_token` (a Gitea token with `write:repository` and `read:misc`).
+
 ## Architecture
 
 ```
