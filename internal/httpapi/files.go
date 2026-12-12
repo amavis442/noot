@@ -61,7 +61,10 @@ func (h *fileHandler) serve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, errors.New("file not found"))
 		return
 	}
-	defer f.Close()
+	defer func () {
+		_ = f.Close()
+	}()
+
 	fi, err := f.Stat()
 	if err != nil || !fi.Mode().IsRegular() {
 		writeError(w, http.StatusNotFound, errors.New("file not found"))
